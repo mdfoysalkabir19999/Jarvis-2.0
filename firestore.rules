@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+    function isValidConversation(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.modelName is string && data.modelName in ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] &&
+             data.modeName is string && data.modeName.size() >= 1 && data.modeName.size() <= 60 &&
+             data.systemPrompt is string && data.systemPrompt.size() <= 2000 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data) {
+      return data.role is string && data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 30000 &&
+             data.hasImage is bool &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMode(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.description is string && data.description.size() <= 200 &&
+             data.systemPrompt is string && data.systemPrompt.size() >= 1 && data.systemPrompt.size() <= 2000 &&
+             data.category is string && data.category in ['GENERAL', 'CODING', 'WRITING', 'ANALYSIS', 'CUSTOM'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBrief(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1500 &&
+             data.priority is string && data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 20 &&
+             (data.steps.size() == 0 || data.steps[0] is string) &&
+             data.completedIndices is list && data.completedIndices.size() <= 20 &&
+             (data.completedIndices.size() == 0 || data.completedIndices[0] is int) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId}/conversations/{conversationId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(conversationId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(conversationId) &&
+                       incoming().keys().hasAll(['title', 'modelName', 'modeName', 'systemPrompt', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'modelName', 'modeName', 'systemPrompt', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                       isValidConversation(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'modelName', 'modeName', 'systemPrompt', 'lastMessagePreview', 'messageCount', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['role', 'text', 'hasImage', 'modelName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['role', 'text', 'hasImage', 'modelName', 'createdAt']) &&
+                         isValidMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+      }
+    }
+
+    match /users/{userId}/modes/{modeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(modeId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(modeId) &&
+                       incoming().keys().hasAll(['name', 'description', 'systemPrompt', 'category', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'systemPrompt', 'category', 'createdAt', 'updatedAt']) &&
+                       isValidMode(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(modeId) &&
+                       isValidMode(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'systemPrompt', 'category', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(modeId);
+    }
+
+    match /users/{userId}/briefs/{briefId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(briefId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(briefId) &&
+                       incoming().keys().hasAll(['title', 'summary', 'priority', 'steps', 'completedIndices', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'summary', 'priority', 'steps', 'completedIndices', 'createdAt', 'updatedAt']) &&
+                       isValidBrief(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(briefId) &&
+                       isValidBrief(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'priority', 'steps', 'completedIndices', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(briefId);
+    }
+  }
+}

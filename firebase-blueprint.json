@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A multi-turn OpenJarvis AI assistant thread belonging to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display title of the conversation (1 to 120 characters)."
+        },
+        "modelName": {
+          "type": "string",
+          "enum": ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
+          "description": "Selected Gemini model identifier."
+        },
+        "modeName": {
+          "type": "string",
+          "description": "Active Jarvis mode name."
+        },
+        "systemPrompt": {
+          "type": "string",
+          "description": "System instruction used for this conversation."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Short preview of the latest message."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages in the thread."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "title",
+        "modelName",
+        "modeName",
+        "systemPrompt",
+        "lastMessagePreview",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual user or model turn inside a conversation.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Turn author role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text content."
+        },
+        "hasImage": {
+          "type": "boolean",
+          "description": "Whether the user turn included a multimodal image attachment."
+        },
+        "modelName": {
+          "type": "string",
+          "description": "Gemini model used for this turn."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["role", "text", "hasImage", "modelName", "createdAt"]
+    },
+    "JarvisMode": {
+      "title": "JarvisMode",
+      "description": "A reusable custom AI assistant persona or workflow mode.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Mode name (1 to 60 characters)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary of what this mode does."
+        },
+        "systemPrompt": {
+          "type": "string",
+          "description": "System instruction injected into Gemini."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["GENERAL", "CODING", "WRITING", "ANALYSIS", "CUSTOM"],
+          "description": "Category tag for the mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["name", "description", "systemPrompt", "category", "createdAt", "updatedAt"]
+    },
+    "ActionBrief": {
+      "title": "ActionBrief",
+      "description": "A structured AI-generated action plan with checkable steps.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Action brief title."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise executive summary."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["HIGH", "MEDIUM", "LOW"],
+          "description": "Priority level."
+        },
+        "steps": {
+          "type": "string",
+          "description": "Ordered list of actionable steps (stored as Firestore array of strings)."
+        },
+        "completedIndices": {
+          "type": "integer",
+          "description": "List of completed step indices (stored as Firestore array of integers)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "title",
+        "summary",
+        "priority",
+        "steps",
+        "completedIndices",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned OpenJarvis chat threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's conversation."
+    },
+    "/users/{userId}/modes/{modeId}": {
+      "schema": { "$ref": "#/entities/JarvisMode" },
+      "description": "User-authored custom Jarvis assistant modes."
+    },
+    "/users/{userId}/briefs/{briefId}": {
+      "schema": { "$ref": "#/entities/ActionBrief" },
+      "description": "Structured AI action briefs saved by the user."
+    }
+  }
+}
